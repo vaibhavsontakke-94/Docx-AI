@@ -1,0 +1,12 @@
+{
+  "$schema": "https://jsonc.vercel.app/schema/code",
+  "version": 1,
+  "modules": {
+    "rag-chatbot": {
+      "type": "application",
+      "entry": "src/app/page.tsx",
+      "framework": "next.js",
+      "language": "typescript"
+    }
+  }
+}
