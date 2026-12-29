@@ -1,17 +1,33 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowRight, FileText, Lock, Mail, MessageSquare, ShieldCheck } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowRight, FileText, MessageSquare, ShieldCheck } from "lucide-react";
 import { GUEST_OWNER_UID, type Identity } from "./api";
+import { loginWithGoogle, onAuthStateChangedListener } from "@/lib/firebase/client";
 
 interface EntryScreenProps {
   onContinue: (identity: Identity) => void;
 }
 
 export default function EntryScreen({ onContinue }: EntryScreenProps) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChangedListener((user) => {
+      if (user) {
+        const identity: Identity = {
+          ownerUid: user.uid,
+          displayName: user.displayName || user.email || "User",
+          email: user.email || null,
+        };
+        onContinue(identity);
+      } else {
+        setError(null);
+      }
+    });
+    return () => unsub();
+  }, [onContinue]);
 
   const enterGuest = () => {
     onContinue({
@@ -21,23 +37,16 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (password.length < 4) {
-      setError("Password must be at least 4 characters.");
-      return;
-    }
+  const handleGoogleLogin = async () => {
+    setIsLoggingIn(true);
     setError(null);
-    onContinue({
-      ownerUid: `email:${cleanEmail}`,
-      displayName: cleanEmail.split("@")[0],
-      email: cleanEmail,
-    });
+    const user = await loginWithGoogle();
+    const identity: Identity = {
+      ownerUid: user.uid,
+      displayName: user.displayName || user.email || "User",
+      email: user.email || null,
+    };
+    onContinue(identity);
   };
 
   return (
@@ -74,55 +83,26 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
         <div className="my-6 flex items-center gap-3">
           <div className="h-px flex-1 bg-[var(--hairline)]" />
           <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-            or session email
+            or continue with
           </span>
           <div className="h-px flex-1 bg-[var(--hairline)]" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <label className="block">
-            <span className="text-xs text-[var(--text-secondary)]">Email</span>
-            <div className="mt-1.5 flex items-center gap-2.5 rounded-2xl matte-surface px-3.5 py-2.5 focus-within:border-[var(--text-muted)]">
-              <Mail className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-              />
-            </div>
-          </label>
+        {/* Google Login Button */}
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
+          disabled={isLoggingIn}
+        >
+          {isLoggingIn ? "Signing in with Google..." : "Continue with Google"}
+        </button>
 
-          <label className="block">
-            <span className="text-xs text-[var(--text-secondary)]">Password</span>
-            <div className="mt-1.5 flex items-center gap-2.5 rounded-2xl matte-surface px-3.5 py-2.5 focus-within:border-[var(--text-muted)]">
-              <Lock className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-              />
-            </div>
-          </label>
-
-          {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
-          >
-            Continue with Email
-          </button>
-        </form>
+        {error && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300 mt-3">
+            {error}
+          </div>
+        )}
 
         <div className="mt-7 flex items-center justify-center gap-4 text-[11px] text-[var(--text-muted)]">
           <span className="flex items-center gap-1.5">
