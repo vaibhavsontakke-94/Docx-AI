@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, FileText, Lock, Mail, MessageSquare, ShieldCheck } from "lucide-react";
-import { GUEST_OWNER_UID, type Identity } from "./api";
+import { createUser, login, onAuthStateChangedListener } from "@/lib/firebase/client";
+import { Identity } from "./api";
 
 interface EntryScreenProps {
   onContinue: (identity: Identity) => void;
@@ -12,16 +13,34 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [hasCheckedAuth, setHasCheckedAuth] = useState(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChangedListener((user) => {
+      if (user) {
+        const identity: Identity = {
+          ownerUid: user.uid,
+          displayName: user.displayName || user.email?.split("@")[0] || "User",
+          email: user.email || null,
+        };
+        onContinue(identity);
+      } else {
+        setHasCheckedAuth(true);
+      }
+    });
+    return () => unsub();
+  }, [onContinue]);
 
   const enterGuest = () => {
     onContinue({
-      ownerUid: GUEST_OWNER_UID,
+      ownerUid: "default-user",
       displayName: "Guest User",
       email: null,
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -33,12 +52,56 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
       return;
     }
     setError(null);
-    onContinue({
-      ownerUid: `email:${cleanEmail}`,
-      displayName: cleanEmail.split("@")[0],
-      email: cleanEmail,
-    });
+    setIsLoggingIn(true);
+    try {
+      const user = await login(cleanEmail, password);
+      const identity: Identity = {
+        ownerUid: user.user.uid,
+        displayName: user.user.displayName || cleanEmail.split("@")[0],
+        email: user.user.email,
+      };
+      onContinue(identity);
+    } catch (e) {
+      setError("Invalid email or password.");
+    } finally {
+      setIsLoggingIn(false);
+    }
   };
+
+  const handleSignup = async (event: MouseEvent) => {
+    event.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (password.length < 4) {
+      setError("Password must be at least 4 characters.");
+      return;
+    }
+    setError(null);
+    setIsLoggingIn(true);
+    try {
+      const user = await createUser(cleanEmail, password);
+      const identity: Identity = {
+        ownerUid: user.user.uid,
+        displayName: cleanEmail.split("@")[0],
+        email: user.user.email,
+      };
+      onContinue(identity);
+    } catch (e) {
+      setError("Signup failed. This email may already be in use.");
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  // If we already checked auth state and there's no user, set flag
+  useEffect(() => {
+    if (hasCheckedAuth && !email) {
+      // Auth state handler will set hasCheckedAuth=true when user signs in/out
+    }
+  }, [hasCheckedAuth, email]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--canvas)] px-4 py-10">
@@ -116,12 +179,23 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
             </div>
           )}
 
-          <button
-            type="submit"
-            className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
-          >
-            Continue with Email
-          </button>
+          <div className="flex items-center justify-between">
+            <button
+              type="submit"
+              className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
+              disabled={isLoggingIn}
+            >
+              {isLoggingIn ? "Signing in..." : "Continue with Email"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSignup}
+              className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
+              disabled={isLoggingIn}
+            >
+              Create account
+            </button>
+          </div>
         </form>
 
         <div className="mt-7 flex items-center justify-center gap-4 text-[11px] text-[var(--text-muted)]">
