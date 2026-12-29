@@ -1,5 +1,15 @@
 import { initializeApp, getApp, getApps } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, User } from "firebase/auth";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  User,
+  GoogleAuthProvider,
+  signInWithPopup,
+  updateProfile,
+} from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -28,12 +38,17 @@ if (getApps().length === 0) {
 
 export { app, auth, db };
 
+export const login = (email: string, password: string) =>
+  signInWithEmailAndPassword(auth, email, password);
+
 export const createUser = (email: string, password: string) =>
   createUserWithEmailAndPassword(auth, email, password);
-
-export const login = (email: string, password: string) => signInWithEmailAndPassword(auth, email, password);
 
 export const logout = () => signOut(auth);
 
 export const onAuthStateChangedListener = (callback: (user: User | null) => void) =>
   onAuthStateChanged(auth, callback);
+
+export const googleLogin = () => signInWithPopup(auth, new GoogleAuthProvider());
+
+export const setDisplayName = (displayName: string) => updateProfile(auth.currentUser!, { displayName });
