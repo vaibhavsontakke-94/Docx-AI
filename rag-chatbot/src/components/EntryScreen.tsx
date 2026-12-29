@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { ArrowRight, FileText, MessageSquare, ShieldCheck } from "lucide-react";
 import { GUEST_OWNER_UID, type Identity } from "./api";
-import { loginWithGoogle, onAuthStateChangedListener } from "@/lib/firebase/client";
 
 interface EntryScreenProps {
   onContinue: (identity: Identity) => void;
@@ -11,23 +10,6 @@ interface EntryScreenProps {
 
 export default function EntryScreen({ onContinue }: EntryScreenProps) {
   const [error, setError] = useState<string | null>(null);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-
-  useEffect(() => {
-    const unsub = onAuthStateChangedListener((user) => {
-      if (user) {
-        const identity: Identity = {
-          ownerUid: user.uid,
-          displayName: user.displayName || user.email || "User",
-          email: user.email || null,
-        };
-        onContinue(identity);
-      } else {
-        setError(null);
-      }
-    });
-    return () => unsub();
-  }, [onContinue]);
 
   const enterGuest = () => {
     onContinue({
@@ -35,18 +17,6 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
       displayName: "Guest User",
       email: null,
     });
-  };
-
-  const handleGoogleLogin = async () => {
-    setIsLoggingIn(true);
-    setError(null);
-    const user = await loginWithGoogle();
-    const identity: Identity = {
-      ownerUid: user.uid,
-      displayName: user.displayName || user.email || "User",
-      email: user.email || null,
-    };
-    onContinue(identity);
   };
 
   return (
@@ -87,22 +57,6 @@ export default function EntryScreen({ onContinue }: EntryScreenProps) {
           </span>
           <div className="h-px flex-1 bg-[var(--hairline)]" />
         </div>
-
-        {/* Google Login Button */}
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
-          className="w-full matte-surface tactile rounded-2xl py-3 px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] transition-all duration-150"
-          disabled={isLoggingIn}
-        >
-          {isLoggingIn ? "Signing in with Google..." : "Continue with Google"}
-        </button>
-
-        {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300 mt-3">
-            {error}
-          </div>
-        )}
 
         <div className="mt-7 flex items-center justify-center gap-4 text-[11px] text-[var(--text-muted)]">
           <span className="flex items-center gap-1.5">

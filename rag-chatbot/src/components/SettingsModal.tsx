@@ -1,20 +1,19 @@
 "use client";
 
-import { LogOut, Moon, Sun, X } from "lucide-react";
+import { Moon, Sun, X } from "lucide-react";
 
 interface SettingsModalProps {
   theme: "dark" | "light";
   displayName: string;
   onToggleTheme: () => void;
-  onLogout: () => void;
   onClose: () => void;
+  onLogout?: () => void;
 }
 
 export default function SettingsModal({
   theme,
   displayName,
   onToggleTheme,
-  onLogout,
   onClose,
 }: SettingsModalProps) {
   return (
@@ -59,14 +58,7 @@ export default function SettingsModal({
             <div className="text-sm text-[var(--text-primary)] truncate">{displayName}</div>
             <div className="text-xs text-[var(--text-muted)]">Active local session</div>
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="tactile rounded-xl px-3.5 py-2 text-xs font-medium border border-[var(--hairline)] bg-[var(--elevated)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] flex items-center gap-2"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Log Out
-          </button>
+          {/* Log Out button removed - only Appearance section remains */}
         </div>
       </div>
     </div>
